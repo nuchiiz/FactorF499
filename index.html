@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <title>ระบบคำนวณ Factor F ฉบับสมบูรณ์ (ว499)</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap');
+        :root { --primary: #1e40af; --secondary: #3b82f6; --success: #15803d; }
+        body { font-family: 'Sarabun', sans-serif; background-color: #f8fafc; padding: 20px; color: #1e293b; }
+        .container { max-width: 950px; margin: auto; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        .no-print { background: #f1f5f9; padding: 25px; border-radius: 10px; margin-bottom: 25px; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; }
+        label { font-weight: bold; font-size: 14px; }
+        select, input { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; margin-top: 5px; font-size: 16px; }
+        .btn-group { display: flex; gap: 10px; margin-top: 20px; }
+        button { flex: 1; padding: 12px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; font-family: 'Sarabun'; transition: 0.2s; }
+        .btn-calc { background: var(--primary); color: white; }
+        .btn-copy { background: #64748b; color: white; }
+        .btn-print { background: var(--success); color: white; }
+        
+        /* ตารางสรุปผล */
+        .report-box { display: none; margin-top: 20px; border: 1px solid #e2e8f0; border-radius: 8px; }
+        .res-table { width: 100%; border-collapse: collapse; }
+        .res-table th, .res-table td { padding: 12px 15px; border-bottom: 1px solid #e2e8f0; text-align: left; }
+        .res-table th { background: #f8fafc; color: #475569; width: 35%; }
+        .val { font-weight: bold; color: var(--primary); }
+        .highlight { font-size: 20px; color: var(--success); }
+        .sub-text { font-size: 12px; color: #64748b; }
+
+        @media print {
+            .no-print { display: none !important; }
+            .container { box-shadow: none; width: 100%; max-width: 100%; }
+            .report-box { display: block !important; border: 1px solid black; }
+            .res-table th, .res-table td { border: 1px solid black; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="no-print">
+        <h2 style="text-align:center; color: var(--primary);">โปรแกรมคำนวณราคากลาง (Factor F)</h2>
+        <div class="grid">
+            <div class="form-group">
+                <label>ประเภทงาน</label>
+                <select id="workType">
+                    <option value="building">งานอาคาร</option>
+                    <option value="road">งานทาง</option>
+                    <option value="bridge">งานสะพานและท่อเหลี่ยม</option>
+                    <option value="irrigation">งานชลประทาน</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>เงื่อนไข (ล่วงหน้า-ประกัน)</label>
+                <select id="condition">
+                    <option value="15-10">ล่วงหน้า 15% / ประกัน 10%</option>
+                    <option value="0-0">ล่วงหน้า 0% / ประกัน 0%</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>ค่างานต้นทุน (บาท)</label>
+                <input type="number" id="costInput" placeholder="กรอกค่างานต้นทุน">
+            </div>
+        </div>
+        <div class="btn-group">
+            <button class="btn-calc" onclick="calculate()">คำนวณ</button>
+            <button class="btn-copy" onclick="copyResult()">Copy ข้อความ</button>
+            <button class="btn-print" onclick="window.print()">พิมพ์ PDF</button>
+        </div>
+    </div>
+
+    <div id="reportArea" class="report-box">
+        <div style="padding:15px; text-align:center; border-bottom: 2px solid #eee;">
+            <h3 style="margin:0;">ใบสรุปผลการคำนวณค่า Factor F</h3>
+            <p class="sub-text">อ้างอิงตารางตามประกาศกรมบัญชีกลาง (ว499) ดอกเบี้ยเงินกู้ 7%</p>
+        </div>
+        <table class="res-table">
+            <tr><th>ประเภทงาน</th><td id="r-type">-</td></tr>
+            <tr><th>เงื่อนไข</th><td id="r-cond">-</td></tr>
+            <tr><th>ค่างานต้นทุน (A)</th><td class="val" id="r-cost">-</td></tr>
+            <tr>
+                <th>ช่วงค่างานต้นทุนที่ใช้อ้างอิง</th>
+                <td>
+                    ต่ำกว่า (B): <span id="r-cost-low">-</span> ล้านบาท<br>
+                    สูงกว่า (C): <span id="r-cost-high">-</span> ล้านบาท
+                </td>
+            </tr>
+            <tr>
+                <th>ค่า Factor F จากตาราง</th>
+                <td>
+                    ค่าที่ต่ำกว่า (D): <span id="r-f-low">-</span><br>
+                    ค่าที่สูงกว่า (E): <span id="r-f-high">-</span>
+                </td>
+            </tr>
+            <tr><th>ค่าอำนวยการ (%)</th><td id="r-overhead">-</td></tr>
+            <tr><th>ค่า Factor F ที่คำนวณได้</th><td class="val highlight" id="r-factor">-</td></tr>
+            <tr style="background:#f0fdf4;">
+            </tr>
+        </table>
+        <div class="footer-note" style="padding:10px; font-size:11px; color:#94a3b8;">
+            * วิธีการเทียบอัตราส่วน: Factor F = D - [((D - E) * (A - B)) / (C - B)] | ทศนิยม 4 ตำแหน่งตามระเบียบ
+        </div>
+    </div>
+</div>
+
+<script>
+    // Data อ้างอิงจากไฟล์ ว499 (คัดจุดเช็คพอยท์สำคัญ)
+    const masterData = {
+        "building": {
+            "15-10": [{c:0.5, o:15.6856, f:1.3067}, {c:1, o:15.4654, f:1.3042}, {c:10, o:14.9659, f:1.2921}, {c:20, o:10.9884, f:1.2572}, {c:100, o:7.4339, f:1.2155}],
+            "0-0": [{c:0.5, o:15.6856, f:1.3091}, {c:1, o:15.4654, f:1.3067}, {c:10, o:14.9659, f:1.2960}, {c:20, o:10.9884, f:1.2611}, {c:100, o:7.4339, f:1.2201}]
+        },
+        "road": {
+            "15-10": [{c:5, o:20.8338, f:1.3616}, {c:10, o:16.0808, f:1.3105}, {c:20, o:10.6358, f:1.2514}, {c:30, o:6.4714, f:1.2057}, {c:500, o:0.3392, f:1.1341}],
+            "0-0": [{c:5, o:20.8338, f:1.3642}, {c:10, o:16.0808, f:1.3133}, {c:20, o:10.6358, f:1.2544}, {c:30, o:6.4714, f:1.2091}, {c:500, o:0.3392, f:1.1390}]
+        },
+        "bridge": {
+            "15-10": [{c:5, o:12.9575, f:1.2775}, {c:10, o:9.8194, f:1.2436}, {c:20, o:8.4929, f:1.2285}, {c:50, o:4.9080, f:1.1894}, {c:100, o:2.5152, f:1.1629}],
+            "0-0": [{c:5, o:12.9575, f:1.2799}, {c:10, o:9.8194, f:1.2463}, {c:20, o:8.4929, f:1.2312}, {c:50, o:4.9080, f:1.1925}, {c:100, o:2.5152, f:1.1664}]
+        },
+        "irrigation": {
+            "15-10": [{c:5, o:18.4946, f:1.3366}, {c:10, o:15.3282, f:1.3022}, {c:20, o:12.1643, f:1.2680}, {c:50, o:8.6253, f:1.2289}, {c:100, o:6.2690, f:1.2030}],
+            "0-0": [{c:5, o:18.4946, f:1.3392}, {c:10, o:15.3282, f:1.3052}, {c:20, o:12.1643, f:1.2713}, {c:50, o:8.6253, f:1.2323}, {c:100, o:6.2690, f:1.2069}]
+        }
+    };
+
+    function calculate() {
+        const cost = parseFloat(document.getElementById('costInput').value);
+        if(!cost) return alert("กรุณาระบุค่างาน");
+
+        const type = document.getElementById('workType').value;
+        const cond = document.getElementById('condition').value;
+        const data = masterData[type][cond];
+        const m = cost / 1000000;
+
+        let res = { f:0, oh:0, b:0, c:0, d:0, e:0 };
+
+        if(m <= data[0].c) {
+            res = { f:data[0].f, oh:data[0].o, b:data[0].c, c:data[0].c, d:data[0].f, e:data[0].f };
+        } else if(m >= data[data.length-1].c) {
+            res = { f:data[data.length-1].f, oh:data[data.length-1].o, b:data[data.length-1].c, c:data[data.length-1].c, d:data[data.length-1].f, e:data[data.length-1].f };
+        } else {
+            for(let i=0; i<data.length-1; i++) {
+                if(m >= data[i].c && m <= data[i+1].c) {
+                    const ratio = (m - data[i].c) / (data[i+1].c - data[i].c);
+                    res.f = data[i].f - ((data[i].f - data[i+1].f) * ratio);
+                    res.oh = data[i].o - ((data[i].o - data[i+1].o) * ratio);
+                    res.b = data[i].c; res.c = data[i+1].c;
+                    res.d = data[i].f; res.e = data[i+1].f;
+                    break;
+                }
+            }
+        }
+
+        document.getElementById('reportArea').style.display = 'block';
+        document.getElementById('r-type').innerText = document.getElementById('workType').options[document.getElementById('workType').selectedIndex].text;
+        document.getElementById('r-cond').innerText = cond === "15-10" ? "ล่วงหน้า 15% / ประกัน 10%" : "ล่วงหน้า 0% / ประกัน 0%";
+        document.getElementById('r-cost').innerText = cost.toLocaleString() + " บาท";
+        document.getElementById('r-cost-low').innerText = res.b;
+        document.getElementById('r-cost-high').innerText = res.c;
+        document.getElementById('r-f-low').innerText = res.d.toFixed(4);
+        document.getElementById('r-f-high').innerText = res.e.toFixed(4);
+        document.getElementById('r-overhead').innerText = res.oh.toFixed(4);
+        document.getElementById('r-factor').innerText = res.f.toFixed(4);
+        document.getElementById('r-total').innerText = (cost * res.f).toLocaleString(undefined, {minimumFractionDigits: 4, maximumFractionDigits: 4}) + " บาท";
+    }
+
+    function copyResult() {
+        const text = `สรุปผลราคากลาง\nประเภท: ${document.getElementById('r-type').innerText}\nต้นทุน: ${document.getElementById('r-cost').innerText}\nFactor F: ${document.getElementById('r-factor').innerText}\nราคาสุทธิ: ${document.getElementById('r-total').innerText}`;
+        navigator.clipboard.writeText(text).then(() => alert("คัดลอกลง Clipboard แล้ว"));
+    }
+</script>
+</body>
+</html>
